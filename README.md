@@ -1,6 +1,6 @@
 # Pazora dashboard
 
-Order dashboard that reads the Pazora Sells Google Sheet live.
+Order dashboard (Pazora brand colours, fonts and logo) that reads the Pazora Sells Google Sheet live.
 
 ## Deploy on GitHub Pages
 1. Upload these files to a public repository.
