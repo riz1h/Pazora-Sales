@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pazora Orders</title>
+<meta name="claude:search" content="Live order dashboard for Pazora, a small vinyl and collectible seller. Reads the Pazora Sells Google Sheet each time it opens in any browser. Shows pending, preparing, dispatched and delivered orders, what was ordered, and best-selling SKUs by quantity and sales.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eceef3;--surf:#fff;--ink:#16181f;--mute:#656b7a;--line:#d9dce5;--acc:#3a2fd0;--pend:#b45309;--pendbg:#fdecc8;--prep:#1d4ed8;--prepbg:#dbe7ff;--disp:#7c3aed;--dispbg:#ebe0ff;--del:#15803d;--delbg:#d6f1df;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14151b;--surf:#1d1f28;--ink:#eceef5;--mute:#9aa1b3;--line:#2e3140;--acc:#8c84ff;--pend:#fbbf24;--pendbg:#3a2c0b;--prep:#93b4ff;--prepbg:#17274f;--disp:#c4a6ff;--dispbg:#2d1f52;--del:#6ee7a0;--delbg:#123824;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#14151b;--surf:#1d1f28;--ink:#eceef5;--mute:#9aa1b3;--line:#2e3140;--acc:#8c84ff;--pend:#fbbf24;--pendbg:#3a2c0b;--prep:#93b4ff;--prepbg:#17274f;--disp:#c4a6ff;--dispbg:#2d1f52;--del:#6ee7a0;--delbg:#123824;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Familjen Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:980px;margin:0 auto;padding:20px 14px 48px}
+h1{font-size:26px;margin:0 0 2px;letter-spacing:-.02em}
+h2{font-size:18px;margin:32px 0 10px}
+.head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.sub{color:var(--mute);margin:0 0 18px}
+.kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+@media(min-width:640px){.kpis{grid-template-columns:repeat(4,1fr)}}
+.k{background:var(--surf);border:1px solid var(--line);border-radius:10px;padding:12px}
+.k b{display:block;font-size:24px;letter-spacing:-.02em}
+.k span{color:var(--mute);font-size:13px}
+.k.lead{grid-column:span 2;border-left:5px solid var(--acc)}
+.k.lead b{font-size:32px}
+.tools{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.tab{border:1px solid var(--line);background:var(--surf);color:var(--ink);border-radius:999px;padding:7px 13px;font:inherit;cursor:pointer}
+.tab[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tab:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+#refresh{white-space:nowrap}
+input{flex:1 1 160px;min-width:0;border:1px solid var(--line);background:var(--surf);color:var(--ink);border-radius:8px;padding:8px 11px;font:inherit}
+.list{margin-top:10px;display:grid;gap:8px}
+.o{background:var(--surf);border:1px solid var(--line);border-radius:10px;padding:12px 13px}
+.o .top{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.o .nm{font-weight:700}
+.o .pr{color:var(--mute);margin:2px 0 0}
+.o .meta{display:flex;flex-wrap:wrap;gap:4px 14px;color:var(--mute);font-size:13px;margin-top:6px}
+.o .note{font-size:13px;margin-top:6px;padding-top:6px;border-top:1px dashed var(--line)}
+.due{color:var(--pend);font-weight:600}
+button.nm{background:none;border:0;padding:0;margin:0;font:inherit;font-weight:700;color:var(--acc);text-align:left;cursor:pointer;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
+button.nm:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.det{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin-top:8px;padding-top:8px;border-top:1px solid var(--line);font-size:13.5px}
+.det dt{color:var(--mute)}
+.det dd{margin:0;word-break:break-word}
+.st{font-size:12.5px;font-weight:600;border-radius:999px;padding:2px 10px;white-space:nowrap}
+.Pending{color:var(--pend);background:var(--pendbg)}.Preparing{color:var(--prep);background:var(--prepbg)}.Dispatched{color:var(--disp);background:var(--dispbg)}.Delivered{color:var(--del);background:var(--delbg)}
+.sw{display:flex;gap:6px;margin-bottom:8px}
+.sk{background:var(--surf);border:1px solid var(--line);border-radius:10px;padding:11px 13px;margin-bottom:8px}
+.sk .h{display:flex;justify-content:space-between;gap:8px}
+.sk .code{font-size:12.5px;color:var(--mute);word-break:break-all}
+.bar{height:8px;border-radius:4px;background:var(--line);margin-top:8px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--acc);border-radius:4px}
+.empty{color:var(--mute);padding:18px;text-align:center}
+.msg{background:var(--surf);border:1px solid var(--line);border-left:5px solid var(--pend);border-radius:10px;padding:12px 14px;margin-bottom:14px}
+.msg.ok{border-left-color:var(--del)}
+.foot{color:var(--mute);font-size:12.5px;margin-top:24px}
+</style>
+</head>
+<body>
+<main>
+<div class="head"><div><h1>Pazora orders</h1><p class="sub" id="sub">Reading your Pazora Sells sheet…</p></div><button class="tab" id="refresh" type="button">Refresh</button></div>
+<div id="msg"></div>
+<div class="kpis" id="kpis"></div>
+
+<h2>Orders</h2>
+<div class="tools" id="tabs"></div>
+<div class="tools" style="margin-top:8px"><input id="q" type="search" placeholder="Search name, product or SKU" aria-label="Search orders"></div>
+<div class="list" id="orders"></div>
+
+<h2>Best-selling SKUs</h2>
+<div class="sw" id="sortbtns"></div>
+<div id="skus"></div>
+
+<p class="foot">Sales = price minus discount, delivery excluded. Bundles with “+” in the SKU are split evenly between their SKUs. Orders marked Closed are left out. This page reads the sheet straight from Google Sheets, so the sheet must be shared as “Anyone with the link can view”.</p>
+</main>
+<script>
+var FILE="1DHYB-7DTDDNs6kaCa-Eg4LyGE6asDfgReEKBuz9l7XY",SRV="Google Drive";
+var OPEN={},O=[],ST=["All","Pending","Preparing","Dispatched","Delivered"],cur="All",sortBy="qty",mcp=null,busy=false;
+var MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+function n(x){return x.toLocaleString("en-US")}
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function num(s){s=String(s||"").replace(/,/g,"").trim();var m;
+ if(/^\d+(\.\d+)?$/.test(s))return +s;
+ if(m=/^(\d+)\s*[x×]\s*(\d+)$/i.exec(s))return m[1]*m[2];
+ if(/^\d+(\s*\+\s*\d+)+$/.test(s))return s.split("+").reduce(function(a,b){return a+ +b},0);
+ return parseFloat(s)||0}
+function dt(s){var m=/^(\d+)\/(\d+)\//.exec(s||"");return m?(+m[1])+" "+MON[+m[2]-1]:(s||"")}
+function csv(t){var r=[],row=[],f="",q=false,i,ch;
+ for(i=0;i<t.length;i++){ch=t.charAt(i);
+  if(q){if(ch=='"'){if(t.charAt(i+1)=='"'){f+='"';i++}else q=false}else f+=ch}
+  else if(ch=='"')q=true;
+  else if(ch==","){row.push(f);f=""}
+  else if(ch=="\n"||ch=="\r"){if(ch=="\r"&&t.charAt(i+1)=="\n")i++;row.push(f);r.push(row);row=[];f=""}
+  else f+=ch}
+ if(f!==""||row.length){row.push(f);r.push(row)}return r}
+function parse(txt){
+ var R=csv(String(txt)),h=-1,i;
+ for(i=0;i<R.length;i++)if((R[i][0]||"").trim()=="Order ID"){h=i;break}
+ if(h<0)return null;
+ var ix={};R[h].forEach(function(c,k){ix[c.trim()]=k});
+ var out=[];
+ for(i=h+1;i<R.length;i++){
+  var c=R[i].map(function(x){return x.replace(/\\/g,"").trim()}),g=function(k){return ix[k]==null?"":(c[ix[k]]||"")};
+  var id=parseInt(g("Order ID"),10);
+  if(!id||!g("Product"))continue;
+  if(/closed/i.test(g("Listed")))continue;
+  var st=g("Status").trim()||"Pending";st=st.charAt(0).toUpperCase()+st.slice(1).toLowerCase();
+  var note=[g("Request"),g("Review/Report")&&"Report: "+g("Review/Report")].filter(Boolean).join(". ");
+  out.push({id:id,date:dt(g("Order date")),name:g("Name"),prod:g("Product"),sku:g("SKU"),qty:parseInt(g("Quantity"),10)||1,
+   sales:num(g("Price"))-num(g("Discount")),status:st,pay:g("Payment method"),due:num(g("Due")),note:note,raw:rawOf(c,ix)})}
+ return out}
+function rawOf(c,ix){var r={};Object.keys(ix).forEach(function(k){if(k)r[k]=c[ix[k]]||""});return r}
+function detail(o){
+ if(!OPEN[o.id])return"";
+ var r=o.raw||{},h=Object.keys(r).filter(function(k){return r[k]}).map(function(k){return'<dt>'+esc(k)+'</dt><dd>'+esc(r[k])+'</dd>'}).join("");
+ return'<dl class="det">'+(h||'<dt>Details</dt><dd>Nothing else in the sheet for this order.</dd>')+'</dl>'}
+function cnt(s){return O.filter(function(o){return s=="All"||o.status==s}).length}
+function kpis(){
+ var u=0,s=0,open=0;
+ O.forEach(function(o){u+=o.qty;s+=o.sales;if(o.status!="Delivered")open+=o.due});
+ document.getElementById("kpis").innerHTML=
+ '<div class="k lead"><b>'+n(s)+' Tk</b><span>Sales from '+O.length+' orders, '+u+' units</span></div>'+
+ '<div class="k"><b>'+cnt("Pending")+'</b><span>Pending</span></div>'+
+ '<div class="k"><b>'+(cnt("Preparing")+cnt("Dispatched"))+'</b><span>Preparing or dispatched</span></div>'+
+ '<div class="k"><b>'+cnt("Delivered")+'</b><span>Delivered</span></div>'+
+ '<div class="k"><b>'+n(open)+' Tk</b><span>Due on open orders</span></div>'}
+function tabs(){
+ document.getElementById("tabs").innerHTML=ST.map(function(s){return '<button class="tab" data-s="'+s+'" aria-pressed="'+(s==cur)+'">'+s+' '+cnt(s)+'</button>'}).join("");
+ Array.prototype.forEach.call(document.querySelectorAll("#tabs .tab"),function(b){b.onclick=function(){cur=b.getAttribute("data-s");tabs();orders()}})}
+function orders(){
+ var q=document.getElementById("q").value.toLowerCase();
+ var r=O.filter(function(o){return(cur=="All"||o.status==cur)&&(o.name+" "+o.prod+" "+o.sku).toLowerCase().indexOf(q)>-1}).sort(function(a,b){return b.id-a.id});
+ document.getElementById("orders").innerHTML=r.length?r.map(function(o){
+  var cls=ST.indexOf(o.status)>0?o.status:"Pending";
+  return '<div class="o"><div class="top"><button type="button" class="nm" data-id="'+o.id+'" aria-expanded="'+!!OPEN[o.id]+'">'+esc(o.name)+'</button><span class="st '+cls+'">'+esc(o.status)+'</span></div>'+
+  '<p class="pr">'+o.qty+' × '+esc(o.prod)+'</p>'+
+  '<div class="meta"><span>#'+o.id+', '+esc(o.date)+'</span><span>'+n(o.sales)+' Tk</span><span>'+esc(o.pay)+'</span>'+(o.due>0&&o.status!="Delivered"?'<span class="due">Due '+n(o.due)+' Tk</span>':'')+'</div>'+
+  (o.note?'<div class="note">'+esc(o.note)+'</div>':'')+detail(o)+'</div>'}).join(""):'<div class="empty">'+(O.length?'No orders match.':'No orders loaded yet.')+'</div>'}
+function skus(){
+ var m={};
+ O.forEach(function(o){
+  var sk=o.sku?o.sku.split(/\s*\+\s*/):["(no SKU yet)"],pn=o.prod.split(/\s*\+\s*/),k=sk.length;
+  sk.forEach(function(code,i){
+   var e=m[code]||(m[code]={sku:code,name:(pn.length==k?pn[i]:o.prod),qty:0,sales:0,orders:0});
+   e.qty+=o.qty/k;e.sales+=o.sales/k;e.orders++})});
+ var a=Object.keys(m).map(function(k){return m[k]});
+ if(!a.length){document.getElementById("skus").innerHTML='<div class="empty">No SKUs yet.</div>';return}
+ a.sort(function(x,y){return y[sortBy]-x[sortBy]});
+ var mx=a[0][sortBy]||1;
+ document.getElementById("skus").innerHTML=a.map(function(s){
+  var q=Math.round(s.qty*10)/10,sl=n(Math.round(s.sales));
+  return '<div class="sk"><div class="h"><b>'+esc(s.name)+'</b><b>'+(sortBy=="qty"?q+' units':sl+' Tk')+'</b></div>'+
+  '<div class="code">'+esc(s.sku)+'</div><div class="code">'+(sortBy=="qty"?sl+' Tk sales':q+' units')+', '+s.orders+' order'+(s.orders>1?'s':'')+'</div>'+
+  '<div class="bar"><i style="width:'+Math.max(3,s[sortBy]/mx*100)+'%"></i></div></div>'}).join("")}
+function sorts(){
+ document.getElementById("sortbtns").innerHTML=[["qty","By quantity"],["sales","By sales"]].map(function(x){return '<button class="tab" data-k="'+x[0]+'" aria-pressed="'+(sortBy==x[0])+'">'+x[1]+'</button>'}).join("");
+ Array.prototype.forEach.call(document.querySelectorAll("#sortbtns .tab"),function(b){b.onclick=function(){sortBy=b.getAttribute("data-k");sorts();skus()}})}
+function render(){kpis();tabs();orders();sorts();skus()}
+function say(t,ok){document.getElementById("msg").innerHTML=t?'<div class="msg'+(ok?' ok':'')+'">'+t+'</div>':""}
+function fail(){
+ say("Couldn’t read the sheet. In Google Sheets, choose Share, set General access to “Anyone with the link” (Viewer), then press Refresh.");
+ document.getElementById("sub").textContent=O.length?"Showing the last data loaded.":"Nothing loaded yet."}
+function load(){
+ if(busy)return;
+ busy=true;document.getElementById("refresh").textContent="Loading…";
+ fetch("https://docs.google.com/spreadsheets/d/"+FILE+"/gviz/tq?tqx=out:csv&sheet=Sheet1&_="+Date.now(),{cache:"no-store"}).then(function(r){
+  if(!r.ok)throw new Error("http");return r.text()}).then(function(t){
+  if(/^\s*</.test(t))throw new Error("login");
+  var rows=parse(t);
+  if(!rows){say("Couldn’t find the order table. The header row needs “Order ID” in the first column.");document.getElementById("sub").textContent="Sheet format not recognised."}
+  else{O=rows;render();say("");document.getElementById("sub").textContent="Live from Pazora Sells, updated "+new Date().toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})+"."}
+ }).catch(fail).then(function(){busy=false;document.getElementById("refresh").textContent="Refresh"})}
+document.getElementById("q").oninput=orders;
+document.getElementById("orders").onclick=function(e){var b=e.target.closest&&e.target.closest("[data-id]");if(!b)return;var id=b.getAttribute("data-id");OPEN[id]=!OPEN[id];orders()};
+document.getElementById("refresh").onclick=load;
+render();load();
+</script>
+</body>
+</html>
